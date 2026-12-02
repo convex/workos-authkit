@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+## 0.3.1
+
+### Patch Changes
+
+- Update the backfill component to Workflow 0.5.1 and Workpool 0.5.0.
+  This requires Convex 1.47 or later.
+
 ## 0.3.0
 
 - Call the `user.deleted` handler even when the component never stored the user (#82) @dominicwild
