@@ -4,7 +4,7 @@ import workOSAuthKit from "@convex-dev/workos-authkit/convex.config";
 
 const app = defineApp({
   env: {
-    WORKOS_API_KEY: v.optional(v.string()),
+    WORKOS_API_KEY: v.string(),
   },
 });
 app.use(workOSAuthKit, {
