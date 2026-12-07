@@ -27,7 +27,7 @@ export type ComponentApi<Name extends string | undefined = string | undefined> =
       startBackfill: FunctionReference<
         "mutation",
         "internal",
-        { apiKey: string; logLevel?: "DEBUG"; onEventHandle?: string },
+        { apiKey?: string; logLevel?: "DEBUG"; onEventHandle?: string },
         null,
         Name
       >;

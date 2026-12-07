@@ -343,3 +343,102 @@ describe("backfill", () => {
     expect(dbUsers).toHaveLength(1);
   });
 });
+
+describe("WORKOS_API_KEY component env", () => {
+  let warn: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(async () => {
+    vi.stubEnv("WORKOS_API_KEY", "");
+    warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const { WorkOS } = await import("@workos-inc/node");
+    (WorkOS as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      function () {
+        return {
+          userManagement: {
+            listUsers: vi
+              .fn()
+              .mockResolvedValue({ data: [], listMetadata: { after: null } }),
+          },
+        };
+      }
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  async function workosKey() {
+    const { WorkOS } = await import("@workos-inc/node");
+    const calls = (WorkOS as unknown as ReturnType<typeof vi.fn>).mock.calls;
+    return calls[calls.length - 1]?.[0];
+  }
+
+  test("processUsersPage uses the component env over the stored key", async () => {
+    vi.stubEnv("WORKOS_API_KEY", "sk_env");
+    const t = initConvexTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("backfillState", { apiKey: "sk_stored" });
+    });
+    await t.action(internal.backfill.processUsersPage, {});
+    expect(await workosKey()).toBe("sk_env");
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  test("processUsersPage uses the component env with no stored key", async () => {
+    vi.stubEnv("WORKOS_API_KEY", "sk_env");
+    const t = initConvexTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("backfillState", {});
+    });
+    await t.action(internal.backfill.processUsersPage, {});
+    expect(await workosKey()).toBe("sk_env");
+  });
+
+  test("processUsersPage falls back to the stored key with a warning", async () => {
+    const t = initConvexTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("backfillState", { apiKey: "sk_stored" });
+    });
+    await t.action(internal.backfill.processUsersPage, {});
+    expect(await workosKey()).toBe("sk_stored");
+    expect(warn).toHaveBeenCalledWith(
+      expect.stringContaining("Set WORKOS_API_KEY as component env")
+    );
+  });
+
+  test("processUsersPage throws when no key is set anywhere", async () => {
+    const t = initConvexTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("backfillState", {});
+    });
+    await expect(
+      t.action(internal.backfill.processUsersPage, {})
+    ).rejects.toThrow("WORKOS_API_KEY is not set");
+  });
+
+  test("startBackfill without a key still takes the in-progress lock", async () => {
+    vi.stubEnv("WORKOS_API_KEY", "sk_env");
+    const t = initConvexTest();
+    await t.mutation(api.backfill.startBackfill, {});
+    await t.run(async (ctx) => {
+      const state = await ctx.db.query("backfillState").unique();
+      expect(state).not.toBeNull();
+      expect(state?.apiKey).toBeUndefined();
+    });
+    // A second start is skipped while the first is in progress.
+    await t.mutation(api.backfill.startBackfill, {});
+    expect(warn).toHaveBeenCalledWith("Backfill already in progress, skipping");
+  });
+
+  test("startBackfill throws when no key is set anywhere", async () => {
+    const t = initConvexTest();
+    await expect(t.mutation(api.backfill.startBackfill, {})).rejects.toThrow(
+      "WORKOS_API_KEY is not set"
+    );
+    await t.run(async (ctx) => {
+      expect(await ctx.db.query("backfillState").unique()).toBeNull();
+    });
+  });
+});

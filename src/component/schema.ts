@@ -10,7 +10,8 @@ export default defineSchema({
     userId: v.optional(v.string()),
   }).index("eventId", ["eventId"]),
   backfillState: defineTable({
-    apiKey: v.string(),
+    // Deprecated: use WORKOS_API_KEY env var.
+    apiKey: v.optional(v.string()),
   }),
   users: defineTable(vUser)
     .index("id", ["id"])
