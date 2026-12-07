@@ -53,17 +53,32 @@ First, add `@convex-dev/workos-authkit` to your Convex project:
 npm install @convex-dev/workos-authkit
 ```
 
-Then, install the component within your `convex/convex.config.ts` file:
+Then, install the component within your `convex/convex.config.ts` file, passing
+it your `WORKOS_API_KEY` (set up by the AuthKit guide) as a component
+environment variable:
 
 ```ts
 // convex/convex.config.ts
 import workOSAuthKit from "@convex-dev/workos-authkit/convex.config";
 import { defineApp } from "convex/server";
+import { v } from "convex/values";
 
-const app = defineApp();
-app.use(workOSAuthKit);
+const app = defineApp({
+  env: {
+    WORKOS_API_KEY: v.string(),
+  },
+});
+app.use(workOSAuthKit, {
+  env: {
+    WORKOS_API_KEY: app.env.WORKOS_API_KEY,
+  },
+});
 export default app;
 ```
+
+The component uses the key to backfill existing users. See
+[passing environment variables to components](https://docs.convex.dev/production/environment-variables#component-env-vars)
+for how component env vars work.
 
 Create a Convex AuthKit client within your `convex/` folder, and point it
 to the installed component:

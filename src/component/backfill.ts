@@ -4,12 +4,32 @@ import {
   internalMutation,
   internalQuery,
   mutation,
+  env,
 } from "./_generated/server.js";
 import { components, internal } from "./_generated/api.js";
 import { WorkOS } from "@workos-inc/node";
 import type { FunctionHandle } from "convex/server";
 import { vResultValidator, WorkflowManager } from "@convex-dev/workflow";
 import { vUser } from "../validators.js";
+
+const ENV_HINT =
+  "app.use(workOSAuthKit, { env: { WORKOS_API_KEY: app.env.WORKOS_API_KEY } }) in convex/convex.config.ts";
+const NOT_SET = `WORKOS_API_KEY is not set. Pass it as component env: ${ENV_HINT}`;
+
+// Prefer the component's WORKOS_API_KEY env var. Fall back to the deprecated
+// key the client passed to startBackfill.
+function resolveApiKey(stored: string | null): string {
+  if (env.WORKOS_API_KEY) {
+    return env.WORKOS_API_KEY;
+  }
+  if (stored) {
+    console.warn(
+      `[workos-authkit] Using the API key passed by the AuthKit client, which is deprecated. Set WORKOS_API_KEY as component env instead: ${ENV_HINT}`
+    );
+    return stored;
+  }
+  throw new Error(NOT_SET);
+}
 
 const workflow = new WorkflowManager(components.backfillWorkflow, {
   workpoolOptions: { maxParallelism: 1 },
@@ -35,14 +55,11 @@ export const processUsersPage = internalAction({
     nextCursor: v.optional(v.string()),
   }),
   handler: async (ctx, args): Promise<{ nextCursor: string | undefined }> => {
-    const apiKey: string | null = await ctx.runQuery(
+    const storedKey: string | null = await ctx.runQuery(
       internal.backfill.getBackfillApiKey,
       {}
     );
-    if (!apiKey) {
-      throw new Error("Backfill API key not found");
-    }
-    const workos = new WorkOS(apiKey);
+    const workos = new WorkOS(resolveApiKey(storedKey));
     const { data, listMetadata } = await workos.userManagement.listUsers({
       limit: 100,
       after: args.after,
@@ -199,7 +216,8 @@ export const backfillOnComplete = internalMutation({
 
 export const startBackfill = mutation({
   args: {
-    apiKey: v.string(),
+    // Deprecated: use WORKOS_API_KEY env var.
+    apiKey: v.optional(v.string()),
     onEventHandle: v.optional(v.string()),
     logLevel: v.optional(v.literal("DEBUG")),
   },
@@ -210,7 +228,14 @@ export const startBackfill = mutation({
       console.warn("Backfill already in progress, skipping");
       return null;
     }
-    await ctx.db.insert("backfillState", { apiKey: args.apiKey });
+    if (!env.WORKOS_API_KEY && !args.apiKey) {
+      throw new Error(NOT_SET);
+    }
+    // The row also marks the backfill as in progress.
+    await ctx.db.insert(
+      "backfillState",
+      args.apiKey ? { apiKey: args.apiKey } : {}
+    );
     const context = {
       onEventHandle: args.onEventHandle,
       logLevel: args.logLevel,
