@@ -2,6 +2,35 @@
 
 ## Unreleased
 
+## 0.3.1
+
+### Patch Changes
+
+- Add an optional `WORKOS_API_KEY` component env var. When set, the user backfill
+  uses it in place of the key passed by the client. ([#96](https://github.com/convex/workos-authkit/issues/96))
+
+  To migrate, bind the env var in `convex/convex.config.ts`. The `AuthKit` client
+  still needs the key too, so keep the deployment env var:
+
+  ```ts
+  const app = defineApp({
+    env: {
+      WORKOS_API_KEY: v.string(),
+    },
+  });
+  app.use(workOSAuthKit, {
+    env: {
+      WORKOS_API_KEY: app.env.WORKOS_API_KEY,
+    },
+  });
+  ```
+
+  Existing setups keep working: without the env var, the backfill falls back to
+  the key passed by the client and logs a deprecation warning.
+
+- Update the backfill component to Workflow 0.5.1 and Workpool 0.5.0.
+  This requires Convex 1.47 or later.
+
 ## 0.3.0
 
 - Call the `user.deleted` handler even when the component never stored the user (#82) @dominicwild
