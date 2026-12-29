@@ -24,8 +24,11 @@ export function toConvexValue<T>(value: T): SerializedDates<T> {
   return JSON.parse(JSON.stringify(value));
 }
 
-type SerializedDates<T> = T extends Date
-  ? string
-  : T extends object
-    ? { [K in keyof T]: SerializedDates<T[K]> }
-    : T;
+/** `T` with every `Date` replaced by the ISO string it is stored as. */
+export type SerializedDates<T> = 0 extends 1 & T
+  ? T // Leave `any` alone.
+  : T extends Date
+    ? string
+    : T extends object
+      ? { [K in keyof T]: SerializedDates<T[K]> }
+      : T;

@@ -3,7 +3,7 @@ import { withoutSystemFields } from "convex-helpers";
 import { parse } from "convex-helpers/validators";
 import type { FunctionHandle } from "convex/server";
 import { type Infer, v } from "convex/values";
-import { vUser } from "../validators.js";
+import { type SerializedDates, vUser } from "../validators.js";
 import type { Doc } from "./_generated/dataModel.js";
 import type { MutationCtx } from "./_generated/server.js";
 import { mutation, query } from "./_generated/server.js";
@@ -46,7 +46,7 @@ async function processEventHandler(
   if (args.logLevel === "DEBUG") {
     console.log("processing event", args.event);
   }
-  const event = args.event as unknown as WorkOSEvent;
+  const event = args.event as SerializedDates<WorkOSEvent>;
   const userId = eventUserId(args.event);
   const dbEvent = await ctx.db
     .query("events")
