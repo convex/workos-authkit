@@ -15,3 +15,20 @@ export const vUser = v.object({
   createdAt: v.string(),
   updatedAt: v.string(),
 });
+
+/**
+ * Converts a WorkOS SDK object to Convex values. SDK 12 and later return
+ * timestamps as `Date`s, which become the ISO strings older versions returned.
+ */
+export function toConvexValue<T>(value: T): SerializedDates<T> {
+  return JSON.parse(JSON.stringify(value));
+}
+
+/** `T` with every `Date` replaced by the ISO string it is stored as. */
+export type SerializedDates<T> = 0 extends 1 & T
+  ? T // Leave `any` alone.
+  : T extends Date
+    ? string
+    : T extends object
+      ? { [K in keyof T]: SerializedDates<T[K]> }
+      : T;

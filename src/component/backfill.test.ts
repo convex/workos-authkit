@@ -89,6 +89,40 @@ describe("backfill", () => {
     expect(dbUsers[0].name).toBe(user.name);
   });
 
+  // @workos-inc/node 12 returns timestamps as Dates.
+  test("processUsersPage stores SDK Dates as ISO strings", async () => {
+    const user = makeUser();
+    const { WorkOS } = await import("@workos-inc/node");
+    (WorkOS as unknown as ReturnType<typeof vi.fn>).mockImplementation(
+      function () {
+        return {
+          userManagement: {
+            listUsers: vi.fn().mockResolvedValue({
+              data: [
+                {
+                  object: "user",
+                  ...user,
+                  createdAt: new Date(user.createdAt),
+                  updatedAt: new Date(user.updatedAt),
+                },
+              ],
+              listMetadata: { after: null },
+            }),
+          },
+        };
+      }
+    );
+
+    const t = initConvexTest();
+    await t.run(async (ctx) => {
+      await ctx.db.insert("backfillState", { apiKey: "sk_test_123" });
+    });
+    await t.action(internal.backfill.processUsersPage, {});
+
+    const [dbUser] = await t.run((ctx) => ctx.db.query("users").collect());
+    expect(dbUser).toMatchObject(user);
+  });
+
   test("processUsersPage passes order asc to listUsers", async () => {
     const { WorkOS } = await import("@workos-inc/node");
     const listUsersMock = vi.fn().mockResolvedValue({

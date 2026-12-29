@@ -10,7 +10,7 @@ import { components, internal } from "./_generated/api.js";
 import { WorkOS } from "@workos-inc/node";
 import type { FunctionHandle } from "convex/server";
 import { vResultValidator, WorkflowManager } from "@convex-dev/workflow";
-import { vUser } from "../validators.js";
+import { toConvexValue, vUser } from "../validators.js";
 
 const ENV_HINT =
   "app.use(workOSAuthKit, { env: { WORKOS_API_KEY: app.env.WORKOS_API_KEY } }) in convex/convex.config.ts";
@@ -65,7 +65,9 @@ export const processUsersPage = internalAction({
       after: args.after,
       order: "asc",
     });
-    const users = data.map(({ object: _object, ...rest }) => rest);
+    const users = data.map(({ object: _object, ...rest }) =>
+      toConvexValue(rest)
+    );
     if (users.length > 0) {
       await ctx.runMutation(internal.backfill.upsertUsersPage, {
         users,

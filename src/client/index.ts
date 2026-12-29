@@ -21,6 +21,7 @@ import { v } from "convex/values";
 import { parse } from "convex-helpers/validators";
 import type { ComponentApi } from "../component/_generated/component.js";
 import { vEvent } from "../component/lib.js";
+import { type SerializedDates, toConvexValue } from "../validators.js";
 
 type WorkOSResponsePayload =
   AuthenticationActionResponseData | UserRegistrationActionResponseData;
@@ -142,11 +143,13 @@ export class AuthKit<DataModel extends GenericDataModel> {
   }
   events<K extends WorkOSEvent["event"]>(opts: {
     [Key in K]: <
-      E extends Extract<
-        WorkOSEvent,
-        {
-          event: Key;
-        }
+      E extends SerializedDates<
+        Extract<
+          WorkOSEvent,
+          {
+            event: Key;
+          }
+        >
       >,
     >(
       ctx: GenericMutationCtx<DataModel>,
@@ -171,13 +174,15 @@ export class AuthKit<DataModel extends GenericDataModel> {
   }
   actions<K extends "authentication" | "userRegistration">(opts: {
     [Key in K]: <
-      A extends Extract<
-        WorkOSActionContext,
-        {
-          object: Key extends "authentication"
-            ? "authentication_action_context"
-            : "user_registration_action_context";
-        }
+      A extends SerializedDates<
+        Extract<
+          WorkOSActionContext,
+          {
+            object: Key extends "authentication"
+              ? "authentication_action_context"
+              : "user_registration_action_context";
+          }
+        >
       >,
     >(
       ctx: GenericMutationCtx<DataModel>,
@@ -266,7 +271,7 @@ export class AuthKit<DataModel extends GenericDataModel> {
           console.log("received event", event);
         }
         await ctx.runMutation(this.component.lib.onWebhookEvent, {
-          event: parse(vEvent, event),
+          event: parse(vEvent, toConvexValue(event)),
           onEventHandle: this.config.authFunctions?.authKitEvent
             ? await createFunctionHandle(this.config.authFunctions.authKitEvent)
             : undefined,
@@ -305,7 +310,7 @@ export class AuthKit<DataModel extends GenericDataModel> {
           // eslint-disable-next-line @typescript-eslint/no-non-null-asserted-optional-chain
           this.config.authFunctions?.authKitAction!,
           {
-            action,
+            action: toConvexValue(action),
           }
         );
         const response = await this.workos.actions.signResponse(
