@@ -46,7 +46,7 @@ async function processEventHandler(
   if (args.logLevel === "DEBUG") {
     console.log("processing event", args.event);
   }
-  const event = args.event as WorkOSEvent;
+  const event = args.event as unknown as WorkOSEvent;
   const userId = eventUserId(args.event);
   const dbEvent = await ctx.db
     .query("events")
